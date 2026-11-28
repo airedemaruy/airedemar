@@ -8,6 +8,9 @@ Corre en GitHub Actions (workflow programa.yml). Modos:
 - aplicar: (domingo 18:30, o botón de la app) aplica títulos y descripciones de la tarjeta y suma capítulos
   automáticos (sacados de los subtítulos de YouTube) a las descripciones que no los tengan.
 - ahora: (botón de la app) hace todo y publica ya.
+- zocalo: prueba; baja B1 y B2, lee el zócalo del invitado y lo muestra en el registro, sin tocar nada.
+Si la tarjeta no tiene invitado, el sábado lo lee del zócalo "INVITADA DE HOY: NOMBRE. CARGO." y arma los títulos
+(Juandi, 2026-11-28: Floppy no los carga).
 Semana (19:00): completo el domingo, entrevista (B2) el miércoles, B3 (si se sube) el jueves; los recaps (Reel + Short,
 desde Informes) salen: ping pong el lunes, B2 el viernes, B3 el sábado. El martes queda para un rescate. Así cada pieza sale
 después de la que tiene como video relacionado: entrevista → completo, Shorts → su video largo. Los videos quedan privados con publicación programada (la app no está
@@ -159,6 +162,43 @@ def con_capitulos(desc, caps):
 
 
 # ---------- mail ----------
+# Palabras de un cargo que van en minúscula en el título ("surfista uruguaya", "instructora de vela");
+# el resto se toma como nombre propio ("Corpus Entrenamiento", "Santa Lu Surfboards").
+MINUSCULA = set("""de del la el los las y e en con para a al por surfista surfistas uruguaya uruguayo instructora instructor
+vela navegante navegantes entrenadora entrenador fundadora fundador creadora creador cofundadora cofundador directora director
+deportes deporte deportista profesora profesor campeona campeón campeon sudamericana sudamericano selección seleccion
+nacional olímpica olímpico olimpica olimpico capitana capitán capitan juvenil kitesurfista windsurfista bodyboarder skater
+remera remero nadadora nadador triatleta maratonista periodista psicóloga psicólogo psicologa psicologo deportiva deportivo
+shaper escuela club equipo dueña dueño socia socio coordinadora coordinador artista música músico cantante guardavidas
+fotógrafa fotógrafo atleta corredora corredor jugadora jugador rugbier surf kite kitesurf windsurf sup remo bodyboard
+longboard skate natación triatlón running""".split())
+
+
+def leer_zocalo(rutas):
+    """Nombre y cargo del invitado desde el zócalo "INVITADA DE HOY: NOMBRE. CARGO." (B1 primero, después B2).
+    Juandi, 2026-11-28: Floppy no carga los títulos; el nombre de la carpeta de Drive no sirve (apodos, solo apellido, marca).
+    tesseract se instala acá y no en programa.yml: la cuenta de GitHub de Aire no tiene permiso para editar workflows."""
+    subprocess.run("command -v tesseract >/dev/null || (sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-spa > /dev/null)",
+                   shell=True)
+    for b in (1, 2):
+        if b not in rutas:
+            continue
+        subprocess.run(["rm", "-rf", "/tmp/zoc"]); os.makedirs("/tmp/zoc")
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-t", "180", "-i", rutas[b], "-vf",
+                        "fps=1/2,scale=1920:1080,crop=1920:260:0:790,scale=3840:520,format=gray", "/tmp/zoc/%03d.png"], check=True)
+        for f in sorted(os.listdir("/tmp/zoc")):
+            txt = subprocess.run(["tesseract", f"/tmp/zoc/{f}", "-", "-l", "spa", "--psm", "6"],
+                                 capture_output=True, text=True).stdout
+            txt = re.sub(r"\s+", " ", txt.upper())
+            m = re.search(r"INVITAD[OA]S? DE HOY\s*[:;.]?\s*([A-ZÁÉÍÓÚÑÜ' ]{4,60}?)\s*[.,]\s*([A-ZÁÉÍÓÚÑÜ0-9' ]{3,80}?)\s*(?:[.,|]|$)", txt)
+            if m:
+                nombre = " ".join(w.capitalize() for w in m.group(1).split())
+                cargo = " ".join(w.lower() if w.lower() in MINUSCULA else w.capitalize() for w in m.group(2).split())
+                if len(nombre.split()) >= 2:
+                    return nombre, cargo
+    return None, None
+
+
 def mail_error(error):
     """Si la corrida del sábado falla, le avisa a Juandi por mail (si no, nadie se entera hasta el domingo)."""
     if MODO != "sabado" or not os.environ.get("GMAIL_TOKEN"): return
@@ -241,8 +281,9 @@ def main():
 
     rutas = {}
     # 1. Subidas que falten (bloques desde CANAL ONCE y el completo)
-    if not all(ids[b] for b in SUBE) or not id_comp:
-        avisar(pub_progreso=10, pub_detalle="Buscando los bloques en la carpeta CANAL ONCE…")
+    if MODO == "zocalo" or not all(ids[b] for b in SUBE) or not id_comp:
+        if MODO != "zocalo":
+            avisar(pub_progreso=10, pub_detalle="Buscando los bloques en la carpeta CANAL ONCE…")
         del_prog = re.compile(rf"(?:\bp\s*|#\s*|\badm\s*){n}\b", re.I)   # la carpeta puede decir "P34", "#34" o "ADM 34"
         canal = [f for f in drive.files().list(q=f"mimeType='{CARPETA}' and name contains 'once' and trashed=false",
                                               fields="files(id,name)", pageSize=100).execute()["files"]
@@ -258,6 +299,18 @@ def main():
         if sorted(bloques) != [1, 2, 3]:
             raise RuntimeError(f"En CANAL ONCE del #{n} esperaba los bloques 1, 2 y 3 y encontré {sorted(bloques) or 'ninguno'}")
         links = {f"link_b{b}": f"https://drive.google.com/file/d/{bloques[b]}/view" for b in bloques}
+        if MODO == "zocalo":   # prueba: solo lee el zócalo y lo muestra, sin tocar la tarjeta ni YouTube
+            for b in (1, 2):
+                rutas[b] = f"/tmp/b{b}.mp4"
+                with open(rutas[b], "wb") as fh:
+                    baja = MediaIoBaseDownload(fh, drive.files().get_media(fileId=bloques[b]), chunksize=64 * 2**20)
+                    listo = False
+                    while not listo:
+                        _, listo = baja.next_chunk()
+            nombre, cargo = leer_zocalo(rutas)
+            log(f"Prueba del zócalo #{n}: nombre={nombre!r} cargo={cargo!r}")
+            log(f"Títulos: '{nombre} | Aire de Mar #{n} (programa completo)' / '{nombre}, {cargo} | Aire de Mar'")
+            return
         avisar(**links)
         p.update(links)
         for b in (1, 2, 3):
@@ -268,6 +321,20 @@ def main():
                 while not listo:
                     _, listo = baja.next_chunk()
         log("Bloques bajados de Drive")
+        # Invitado y títulos desde el zócalo, si la tarjeta no los tiene (solo se pisan los provisorios sin nombre)
+        if not (p.get("invitado") or "").strip():
+            nombre, cargo = leer_zocalo(rutas)
+            if nombre:
+                campos = {"invitado": nombre}
+                if p["titulo_completo"] in ("", f"Aire de Mar #{n} (programa completo)"):
+                    campos["titulo_completo"] = f"{nombre} | Aire de Mar #{n} (programa completo)"
+                if p["titulo_b2"] in ("", "Entrevista | Aire de Mar"):
+                    campos["titulo_b2"] = f"{nombre}, {cargo} | Aire de Mar" if cargo else f"{nombre} | Aire de Mar"
+                avisar(**campos)
+                p.update(campos)
+                log(f"Invitado desde el zócalo: {nombre} ({cargo})")
+            else:
+                log("No encontré el zócalo del invitado: quedan los títulos provisorios")
         avisar(pub_progreso=20, pub_detalle="Subiendo la entrevista a YouTube…")
         for b in SUBE:
             if not ids[b]:
@@ -426,6 +493,8 @@ if __name__ == "__main__":
         main()
     except Exception as e:
         log("Falló la publicación del programa")
+        if MODO == "zocalo":
+            raise
         try:
             avisar(pub_estado="error", pub_progreso=-1, pub_detalle=f"Error: {str(e)[:300]}")
             mail_error(str(e))
