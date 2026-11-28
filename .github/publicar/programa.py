@@ -180,22 +180,36 @@ def leer_zocalo(rutas):
     tesseract se instala acá y no en programa.yml: la cuenta de GitHub de Aire no tiene permiso para editar workflows."""
     subprocess.run("command -v tesseract >/dev/null || (sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-spa > /dev/null)",
                    shell=True)
+    from collections import Counter
+    def limpio(seg):   # saca basura del OCR: letras sueltas y símbolos (el logo del zócalo se lee como "A Ii", "Ás")
+        ws = [w for w in re.sub(r"[^A-ZÁÉÍÓÚÑÜ' ]", " ", seg).split() if len(w) >= 3 or w in ("DE", "DEL", "LA", "Y", "E")]
+        while ws and ws[0] in ("DE", "DEL", "LA", "Y", "E"):
+            ws.pop(0)
+        return ws
     for b in (1, 2):
         if b not in rutas:
             continue
+        votos = Counter()
         subprocess.run(["rm", "-rf", "/tmp/zoc"]); os.makedirs("/tmp/zoc")
         subprocess.run(["ffmpeg", "-loglevel", "error", "-t", "180", "-i", rutas[b], "-vf",
-                        "fps=1/2,scale=1920:1080,crop=1920:260:0:790,scale=3840:520,format=gray", "/tmp/zoc/%03d.png"], check=True)
+                        "fps=1/2,scale=1920:1080,crop=1500:200:400:825,scale=3000:400,format=gray", "/tmp/zoc/%03d.png"], check=True)
         for f in sorted(os.listdir("/tmp/zoc")):
             txt = subprocess.run(["tesseract", f"/tmp/zoc/{f}", "-", "-l", "spa", "--psm", "6"],
                                  capture_output=True, text=True).stdout
             txt = re.sub(r"\s+", " ", txt.upper())
-            m = re.search(r"INVITAD[OA]S? DE HOY\s*[:;.]?\s*([A-ZÁÉÍÓÚÑÜ' ]{4,60}?)\s*[.,]\s*([A-ZÁÉÍÓÚÑÜ0-9' ]{3,80}?)\s*(?:[.,|]|$)", txt)
-            if m:
-                nombre = " ".join(w.capitalize() for w in m.group(1).split())
-                cargo = " ".join(w.lower() if w.lower() in MINUSCULA else w.capitalize() for w in m.group(2).split())
-                if len(nombre.split()) >= 2:
-                    return nombre, cargo
+            m = re.search(r"INVITAD[OA]S? DE HOY(.*)", txt)
+            if not m:
+                continue
+            partes = [limpio(s) for s in re.split(r"[.,:;|]", m.group(1))]
+            partes = [s for s in partes if s]
+            if len(partes) >= 2 and len(partes[0]) >= 2:
+                votos[(" ".join(partes[0]), " ".join(partes[1]))] += 1
+        if votos:
+            (nombre, cargo), k = votos.most_common(1)[0]
+            log(f"Zócalo del B{b}: {nombre} / {cargo} (en {k} cuadros de {sum(votos.values())})")
+            nombre = " ".join(w.capitalize() for w in nombre.split())
+            cargo = " ".join(w.lower() if w.lower() in MINUSCULA else w.capitalize() for w in cargo.split())
+            return nombre, cargo
     return None, None
 
 
