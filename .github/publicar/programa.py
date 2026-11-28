@@ -139,7 +139,10 @@ def capitulos_auto(b, filas, p):
         olas = primera(filas, r"olas del mundo|mejores olas")
         mitad = filas[-1][0] / 2 if filas else 0  # el cierre está en la segunda mitad del bloque
         cierre = primera(filas, r"hasta aqu[ií] llegamos|nos pueden encontrar|nuestro canal de youtube|nos vemos la pr[oó]xima", mitad)
-        caps = [(0, "Informe especial" + (f": {tema(p['titulo_b3'], inv)}" if tema(p["titulo_b3"], inv) else ""))]
+        t3 = tema(p["titulo_b3"], inv)
+        if t3.lower() == "informe especial":   # el título provisorio no es un tema (salía "Informe especial: Informe especial")
+            t3 = ""
+        caps = [(0, "Informe especial" + (f": {t3}" if t3 else ""))]
         if olas:
             caps.append((olas, "Olas del mundo"))
         if cierre:
@@ -472,11 +475,13 @@ def main():
         id_ant = id_yt((ant or {}).get("yt_completo"))
         if id_ant:
             s = yt.videos().list(part="snippet", id=id_ant).execute()["items"][0]["snippet"]
-            if "Siguiente programa" not in s.get("description", ""):
-                titulo_nuevo = p["titulo_completo"] or f"Aire de Mar #{n}"
-                linea = f"▶️ Siguiente programa: {titulo_nuevo}\nhttps://youtu.be/{id_comp}"
-                cuerpo_ant = s.get("description", "").replace(PIE, "").strip()
-                s["description"] = "\n\n".join(x for x in [cuerpo_ant, linea, PIE] if x)
+            titulo_nuevo = p["titulo_completo"] or f"Aire de Mar #{n}"
+            linea = f"▶️ Siguiente programa: {titulo_nuevo}\nhttps://youtu.be/{id_comp}"
+            # Se agrega, o se actualiza si el sábado salió con el título provisorio
+            cuerpo_ant = re.sub(r"▶️ Siguiente programa:[^\n]*\n[^\n]*", "", s.get("description", "")).replace(PIE, "").strip()
+            nueva = "\n\n".join(x for x in [cuerpo_ant, linea, PIE] if x)
+            if nueva != s.get("description", ""):
+                s["description"] = nueva
                 yt.videos().update(part="snippet", body={"id": id_ant, "snippet": {k: s[k] for k in
                                    ("title", "description", "categoryId", "defaultLanguage", "defaultAudioLanguage", "tags") if k in s}}).execute()
                 log(f"El #{n - 1} ahora ofrece el #{n} en la descripción")
