@@ -190,7 +190,7 @@ def main():
             datos_reel = {"media_type": "REELS", "video_url": url, "caption": nota["copy_ig"], "share_to_feed": "true"}
             if tiene_portada:
                 datos_reel["cover_url"] = f"https://github.com/{REPO}/releases/download/{tag}/portada.jpg"
-            collabs = [u.lstrip("@") for u in re.split(r"[,\s]+", nota.get("colaboradores") or "") if u.strip("@")][:3]
+            collabs = [u.lstrip("@") for u in re.split(r"[,\s]+", nota.get("colaboradores") or "") if u.strip("@")][:5]   # la API acepta hasta 5 (probado 2026-12-09)
             if nota.get("reel_prueba"):
                 # Reel de prueba: primero lo ven quienes no siguen la cuenta; se comparte con los seguidores a mano desde la app.
                 # Instagram no admite collabs en los Reels de prueba (Juandi, 2026-11-10).

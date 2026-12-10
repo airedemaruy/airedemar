@@ -598,7 +598,7 @@ function abrirNota(id, paso) {
         <label title="Primero lo ve gente que no sigue la cuenta. Se comparte con los seguidores a mano desde la app de IG. No admite collabs."><input type="checkbox" id="n-prueba" ${n?.reel_prueba ? 'checked' : ''}> Reel de prueba (sin collabs; después se comparte con los seguidores desde IG)</label>
         ${n?.link_ig ? '<span class="nota">El Reel ya está publicado: Instagram queda destildado.</span>' : ''}</div></div>
       <label class="f"><span>Copy de IG <span id="n-copy-cuenta"></span></span><textarea id="n-copy" rows="6">${esc(n?.copy_ig)}</textarea></label>
-      <label class="f"><span>Collabs de IG (hasta 3 usuarios, sin @; tienen que ser cuentas públicas y aceptar la invitación)</span><input id="n-collabs" value="${esc(n?.colaboradores)}" placeholder="afavordelmar_, ipereyrarivero" autocapitalize="none" spellcheck="false"></label>
+      <label class="f"><span>Collabs de IG (hasta 5 usuarios, sin @; tienen que ser cuentas públicas y aceptar la invitación)</span><input id="n-collabs" value="${esc(n?.colaboradores)}" placeholder="afavordelmar_, ipereyrarivero" autocapitalize="none" spellcheck="false"></label>
       <label class="f"><span>Etiquetados en el Reel (sin @, separados por coma; para quien aparece unos segundos: la collab es para el protagonista)</span><input id="n-etiquetados" value="${esc(n?.etiquetados)}" placeholder="aubodyboarding, emi.nievess_" autocapitalize="none" spellcheck="false"></label>
       <div><button type="button" class="btn quiet small" id="n-desde-copy">Completar YouTube desde el copy</button></div>
       <label class="f"><span>Título de YouTube</span><input id="n-yt-titulo" maxlength="100" value="${esc(n?.yt_titulo)}"></label>
