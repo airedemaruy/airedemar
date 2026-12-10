@@ -720,7 +720,7 @@ function leerFormNota() {
 function errorNota(body) {
   if (!body.titulo) return 'Poné un rótulo.';
   if (body.copy_ig.length > 2200) return 'El copy de IG pasa los 2200 caracteres.';
-  if (body.colaboradores.split(', ').filter(Boolean).length > 3) return 'Instagram permite hasta 3 collabs.';
+  if (body.colaboradores.split(', ').filter(Boolean).length > 5) return 'Instagram permite hasta 5 collabs.';
   if (body.etiquetados.split(', ').filter(Boolean).length > 20) return 'Instagram permite hasta 20 etiquetados.';
   return '';
 }
