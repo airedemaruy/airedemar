@@ -46,7 +46,7 @@ window.addEventListener('hashchange', seguirUrl);
 
 function vistaGuardada() { try { return localStorage.getItem('calVista') === 'lista' ? 'lista' : 'clasico'; } catch (_) { return 'clasico'; } }
 const S = {
-  yo: null, tab: pestanaDeUrl(), progTodos: false, colTodas: new Set(), calVista: vistaGuardada(), calMes: new Date(), subSp: 'embudo', resp: '', etapa: null, q: '', rubro: '', tipo: '',
+  yo: null, tab: pestanaDeUrl(), progTodos: false, colTodas: new Set(), calVista: vistaGuardada(), calMes: new Date(), subSp: 'acuerdos', resp: '', etapa: null, q: '', rubro: '', tipo: '',
   abierta: null, borrador: null, cargado: false, conCuenta: null, claves: {}, nivel: '', acuerdo: '',
   programas: [], notas: [], empresas: [], contactos: [], envios: [], plantillas: [], paquetes: [], config: [], metricas: [], equipo: [],
 };
@@ -856,20 +856,73 @@ function banderas(e) {
 function renderSponsors() {
   const v = $('#v-sponsors');
   const pend = S.envios.filter(e => e.estado === 'borrador').length;
+  const foco = document.activeElement;
+  if (S.subSp === 'acuerdos' && foco && foco.dataset && foco.dataset.ac && v.contains(foco)) return; /* no pisar lo que se está escribiendo */
   v.innerHTML = `
     <div class="tira">${ETAPAS_EMP.map(e => `<button data-etapa-emp="${e.id}" aria-pressed="${S.etapa === e.id}" title="${esc(e.hint)}"><span class="n">${S.empresas.filter(x => x.etapa === e.id).length}</span><span class="l">${esc(e.label)}</span></button>`).join('')}</div>
     <div class="barra"><div class="sub" role="tablist">
+      <button data-subsp="acuerdos" aria-selected="${S.subSp === 'acuerdos'}">Acuerdos</button>
       <button data-subsp="embudo" aria-selected="${S.subSp === 'embudo'}">Embudo</button>
       <button data-subsp="empresas" aria-selected="${S.subSp === 'empresas'}">Empresas</button>
       <button data-subsp="mails" aria-selected="${S.subSp === 'mails'}">Mails${pend ? `<span class="badge">${pend}</span>` : ''}</button>
       <button data-subsp="formatos" aria-selected="${S.subSp === 'formatos'}">Formatos</button></div>
-      <button class="btn" data-nueva-empresa>+ Empresa</button></div>
+      ${S.subSp === 'acuerdos' ? '<button class="btn" data-nuevo-sponsor>+ Sponsor</button>' : '<button class="btn" data-nueva-empresa>+ Empresa</button>'}</div>
     <div id="sp-cuerpo"></div>`;
   const c = $('#sp-cuerpo');
+  if (S.subSp === 'acuerdos') c.innerHTML = htmlAcuerdos();
   if (S.subSp === 'embudo') c.innerHTML = htmlEmbudo();
   if (S.subSp === 'empresas') { c.innerHTML = htmlEmpresas(); }
   if (S.subSp === 'mails') c.innerHTML = htmlMails();
   if (S.subSp === 'formatos') c.innerHTML = htmlFormatos();
+}
+
+/* Acuerdos: lo que tenemos con cada sponsor activo. Cada casilla se guarda sola al salir. */
+const sponsorsActivos = () => S.empresas.filter(e => e.tipo === 'sponsor' && e.etapa === 'sponsor')
+  .sort((a, b) => (b.valor_mes ?? -1) - (a.valor_mes ?? -1) || a.nombre.localeCompare(b.nombre, 'es'));
+function resumenAcuerdos() {
+  const sp = sponsorsActivos(), con = sp.filter(e => e.valor_mes != null);
+  const total = con.reduce((t, e) => t + e.valor_mes, 0);
+  const sin = sp.length - con.length;
+  return `<b>$${nf(total)} por mes</b> entre ${con.length} sponsor${con.length === 1 ? '' : 's'}${sin ? ` · <span class="chip warn">${sin} sin valor cargado</span>` : ''}`;
+}
+function htmlAcuerdos() {
+  const sp = sponsorsActivos();
+  if (!sp.length) return '<div class="vacio">No hay sponsors activos. Sumá uno con "+ Sponsor".</div>';
+  const packs = [...S.paquetes].sort((a, b) => a.orden - b.orden);
+  const campo = (e, k, label, type = 'text', full, ph = '') => `<label class="f ${full ? 'full' : ''}"><span>${label}</span><input data-ac="${k}" data-id="${esc(e.id)}" type="${type}" value="${esc(e[k] ?? '')}" placeholder="${esc(ph)}"${type === 'number' ? ' min="0" step="100" inputmode="numeric"' : ''}></label>`;
+  return `<div class="seccion"><h2>Acuerdos con sponsors</h2>
+    <p class="lead">Lo que tenemos hoy con cada sponsor. Completá lo que falta o corregí lo que cambió: cada casilla se guarda sola al salir. El valor va en pesos por mes; si es canje, lo que vale la mercadería.</p>
+    <p id="ac-resumen">${resumenAcuerdos()}</p>
+    <div class="grid2">${sp.map(e => `<div class="item">
+      <div class="row"><b>${esc(e.nombre)}</b>${e.pendiente ? '<span class="chip warn">Pendiente</span>' : ''}</div>
+      <div class="campos">
+        <label class="f"><span>Arreglo</span><select data-ac="acuerdo" data-id="${esc(e.id)}">${Object.entries(ACUERDOS).map(([k, v]) => `<option value="${k}" ${e.acuerdo === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        ${campo(e, 'valor_mes', 'Valor por mes ($)', 'number', false, 'Ej: 9600')}
+        ${campo(e, 'aporte', 'Qué nos da', 'text', true, 'Ej: 6 cajas x 24 por mes')}
+        <div class="f full"><span>Qué le damos</span><div class="opciones">${packs.map(pk =>
+          `<button type="button" class="op" data-ac-formato="${esc(pk.id)}" data-id="${esc(e.id)}" aria-pressed="${(e.formatos || []).includes(pk.id)}">${esc(pk.nombre)}</button>`).join('')}</div></div>
+        ${campo(e, 'le_damos', 'Detalle de lo que le damos', 'text', true, 'Ej: regalitos a los invitados, mención en los Reels')}
+        ${campo(e, 'desde', 'Desde', 'date')}${campo(e, 'hasta', 'Hasta', 'date')}
+        ${campo(e, 'pendiente', 'Pendiente (lo que le debemos o nos debe)', 'text', true, 'Vacío si está todo al día')}
+      </div>
+      <div class="acciones"><button class="btn quiet small" data-empresa="${esc(e.id)}">Ficha completa</button></div></div>`).join('')}</div></div>`;
+}
+async function guardarAcuerdo(el) {
+  const id = el.dataset.id, k = el.dataset.ac, e = empresa(id); if (!e) return;
+  let v = el.value.trim();
+  if (k === 'valor_mes') { v = v === '' ? null : Math.round(Number(v)); if (v !== null && (isNaN(v) || v < 0)) { toast('El valor tiene que ser un número.'); return; } }
+  if ((k === 'desde' || k === 'hasta') && v === '') v = null;
+  if ((e[k] ?? null) === v) return;
+  if (await escribir(sb.from('empresas').update({ [k]: v }).eq('id', id), 'Guardado.')) {
+    e[k] = v;
+    const r = $('#ac-resumen'); if (r) r.innerHTML = resumenAcuerdos();
+  }
+}
+async function nuevoSponsor() {
+  const { data, error } = await sb.from('empresas').insert({ nombre: 'Sponsor nuevo', tipo: 'sponsor', etapa: 'sponsor', proximo_paso: '' }).select().single();
+  if (error) { toast('No se pudo crear: ' + error.message); return; }
+  await cargar('empresas'); abrirFicha(data.id);
+  setTimeout(() => { const n = $('#d-nombre'); if (n) { n.focus(); n.select(); } }, 60);
 }
 
 function htmlEmbudo() {
@@ -1149,6 +1202,13 @@ document.addEventListener('click', async (ev) => {
   if (t.dataset.etapaEmp) { S.etapa = S.etapa === t.dataset.etapaEmp ? null : t.dataset.etapaEmp; render(); return; }
   if (t.dataset.empresa) { abrirFicha(t.dataset.empresa); return; }
   if (t.hasAttribute('data-nueva-empresa')) { await nuevaEmpresa(); return; }
+  if (t.hasAttribute('data-nuevo-sponsor')) { await nuevoSponsor(); return; }
+  if (t.dataset.acFormato) {
+    const e = empresa(t.dataset.id), f = new Set(e.formatos || []);
+    f.has(t.dataset.acFormato) ? f.delete(t.dataset.acFormato) : f.add(t.dataset.acFormato);
+    if (await escribir(sb.from('empresas').update({ formatos: [...f] }).eq('id', e.id), 'Guardado.')) { e.formatos = [...f]; t.setAttribute('aria-pressed', String(f.has(t.dataset.acFormato))); }
+    return;
+  }
   if (t.id === 'cerrar-ficha') { cerrarFicha(); return; }
   if (t.dataset.formato) { const f = new Set(S.borrador.formatos || []); f.has(t.dataset.formato) ? f.delete(t.dataset.formato) : f.add(t.dataset.formato); S.borrador.formatos = [...f]; t.setAttribute('aria-pressed', String(f.has(t.dataset.formato))); $('#msg-empresa').textContent = 'Cambios sin guardar'; return; }
   if (t.id === 'guardar-empresa') { await guardarEmpresa(); return; }
@@ -1180,6 +1240,7 @@ document.addEventListener('input', (ev) => {
   if (ev.target.id === 'f-q') { S.q = ev.target.value; const pos = ev.target.selectionStart; $('#sp-cuerpo').innerHTML = htmlEmpresas(); const el = $('#f-q'); el.focus(); el.setSelectionRange(pos, pos); }
 });
 document.addEventListener('change', (ev) => {
+  if (ev.target.dataset && ev.target.dataset.ac) { guardarAcuerdo(ev.target); return; }
   if (ev.target.id === 'f-resp') { S.resp = ev.target.value; render(); }
   if (ev.target.id === 'f-rubro') { S.rubro = ev.target.value; $('#sp-cuerpo').innerHTML = htmlEmpresas(); }
   if (ev.target.id === 'f-tipo') { S.tipo = ev.target.value; $('#sp-cuerpo').innerHTML = htmlEmpresas(); }
