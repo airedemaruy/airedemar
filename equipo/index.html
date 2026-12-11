@@ -13,26 +13,11 @@
 </head>
 <body>
 
-<section class="login" id="v-login" hidden>
-  <form id="f-login" autocomplete="on">
-    <div class="marca">
-      <div class="ola">Deportes · comunidad · mar</div>
-      <h1>AIRE DE MAR</h1>
-      <p>Espacio del equipo</p>
-    </div>
-    <label class="f"><span>Usuario</span><input id="l-usuario" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
-    <label class="f"><span>Contraseña</span><input id="l-pass" name="password" type="password" autocomplete="current-password" required></label>
-    <button class="btn" type="submit" id="l-entrar">Entrar</button>
-    <div class="msg-error" id="l-error" role="alert"></div>
-  </form>
-</section>
-
 <div id="v-app" hidden>
   <header class="top">
     <div class="fila">
       <div class="brand"><b>AIRE DE MAR</b><span>Equipo</span></div>
-      <div class="yo"><span id="yo-nombre"></span><button class="btn quiet small" id="b-cuenta">Mi contraseña</button><button class="btn quiet small" id="b-salir">Salir</button></div>
-    </div>
+          </div>
     <nav class="nav" role="tablist">
       <button role="tab" data-tab="programas" aria-selected="true">Programas</button>
       <button role="tab" data-tab="informes" aria-selected="false">Informes</button>
@@ -58,17 +43,8 @@
 
 <dialog id="d-nota"><form id="f-nota" method="dialog"></form></dialog>
 <dialog id="d-programa"><form id="f-programa" method="dialog"></form></dialog>
-<dialog id="d-cuenta">
-  <form id="f-cuenta" method="dialog">
-    <h3>Cambiar mi contraseña</h3>
-    <label class="f"><span>Contraseña nueva (mínimo 8 caracteres)</span><input id="c-pass1" type="password" autocomplete="new-password" minlength="8" required></label>
-    <label class="f"><span>Repetila</span><input id="c-pass2" type="password" autocomplete="new-password" minlength="8" required></label>
-    <div class="msg-error" id="c-error" role="alert"></div>
-    <div class="acciones"><button class="btn" type="submit">Guardar</button><button class="btn quiet" type="button" id="c-cancelar">Cancelar</button></div>
-  </form>
-</dialog>
 <div class="toast" id="toast" hidden></div>
 
-<script src="app.js?v=2026-12-11a"></script>
+<script src="app.js?v=2026-12-11b"></script>
 </body>
 </html>

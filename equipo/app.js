@@ -5,10 +5,6 @@ const SUPABASE_URL = 'https://rwxrwwuddwuzberqmela.supabase.co';
 const SUPABASE_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ3eHJ3d3VkZHd1emJlcnFtZWxhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA3MTgxMTUsImV4cCI6MjEwNjI5NDExNX0.eH3xfrpCr7AsZpSj4FygahfOPmXtn59nT6HgMcvr59o';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: true, autoRefreshToken: true } });
 
-const emailDe = (usuario) => {
-  const u = usuario.trim().toLowerCase();
-  return u.includes('@') ? u : `airedemar.uy+${u}@gmail.com`;
-};
 
 const ETAPAS_NOTA = ['Grabada', 'Edición horizontal', 'Edición vertical', 'Para programar', 'Programada', 'Publicada'];
 const ETAPAS_PROG = ['Planificado', 'Grabado', 'En edición', 'Entregado al canal', 'Salió'];
@@ -86,62 +82,14 @@ async function escribir(promesa, ok) {
   return true;
 }
 
-/* ---------- login ---------- */
+/* ---------- arranque (sin login desde el 2026-12-11, pedido de Juandi) ---------- */
 async function iniciar() {
-  const { data } = await sb.auth.getSession();
-  if (data.session) await entrar(data.session); else mostrarLogin();
-  sb.auth.onAuthStateChange((ev, session) => { if (ev === 'SIGNED_OUT') mostrarLogin(); });
-}
-
-function mostrarLogin(msg) {
-  if (canal) { sb.removeChannel(canal); canal = null; }
-  $('#v-app').hidden = true; $('#v-login').hidden = false;
-  $('#l-error').textContent = msg || '';
-  $('#l-entrar').disabled = false;
-  setTimeout(() => $('#l-usuario').focus(), 50);
-}
-
-$('#f-login').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  const usuario = $('#l-usuario').value, pass = $('#l-pass').value;
-  if (!usuario.trim() || !pass) return;
-  $('#l-entrar').disabled = true; $('#l-error').textContent = '';
-  const { data, error } = await sb.auth.signInWithPassword({ email: emailDe(usuario), password: pass });
-  if (error) {
-    $('#l-entrar').disabled = false;
-    $('#l-error').textContent = error.status === 400 ? 'Usuario o contraseña incorrectos.' : 'No se pudo entrar: ' + error.message;
-    return;
-  }
-  $('#l-pass').value = '';
-  await entrar(data.session);
-});
-
-async function entrar(session) {
-  const email = (session.user.email || '').toLowerCase();
-  const { data: yo } = await sb.from('equipo').select('*').eq('email', email).maybeSingle();
-  if (!yo) { await sb.auth.signOut(); mostrarLogin('Tu usuario no está habilitado en el equipo. Hablá con Juandi.'); return; }
-  S.yo = yo;
-  $('#v-login').hidden = true; $('#v-app').hidden = false;
-  $('#yo-nombre').textContent = yo.nombre;
-  $('#t-equipo').hidden = !esAdmin();
+  S.yo = { nombre: '', usuario: '', rol: 'editor' };
+  $('#v-app').hidden = false;
   await cargarTodo();
   suscribir();
   render();
 }
-
-$('#b-salir').addEventListener('click', async () => { await sb.auth.signOut(); });
-$('#b-cuenta').addEventListener('click', () => { $('#c-error').textContent = ''; $('#f-cuenta').reset(); $('#d-cuenta').showModal(); });
-$('#c-cancelar').addEventListener('click', () => $('#d-cuenta').close());
-$('#f-cuenta').addEventListener('submit', async (ev) => {
-  ev.preventDefault();
-  const a = $('#c-pass1').value, b = $('#c-pass2').value;
-  if (a.length < 8) { $('#c-error').textContent = 'Usá al menos 8 caracteres.'; return; }
-  if (a !== b) { $('#c-error').textContent = 'Las dos contraseñas no coinciden.'; return; }
-  const { error } = await sb.auth.updateUser({ password: a });
-  if (error) { $('#c-error').textContent = 'No se pudo cambiar: ' + error.message; return; }
-  llamarEquipo({ accion: 'guardar-clave', contrasena: a });
-  $('#d-cuenta').close(); toast('Contraseña cambiada.');
-});
 
 /* ---------- datos ---------- */
 async function cargar(tabla) {
@@ -749,7 +697,7 @@ $('#f-nota').addEventListener('submit', async (ev) => {
 });
 
 /* ---------- publicación en IG y YouTube (la hace GitHub Actions; la dispara Supabase) ---------- */
-const puedePublicar = () => ['juandi', 'floppy'].includes(S.yo?.usuario);
+const puedePublicar = () => true; /* sin login: publica cualquiera que abra la app */
 const destinosNota = (n) => [n.pub_ig !== false && !n.link_ig && 'Instagram', n.pub_yt !== false && !n.link_yt_short && 'YouTube'].filter(Boolean).join(' y ') || 'redes';
 function estadoPub(n) {
   const cuando = n.publicar_el ? `${fechaCorta(diaPub(n))} ${horaPub(n)}` : '';
@@ -1188,7 +1136,7 @@ function renderEquipo() {
 /* ---------- eventos ---------- */
 document.addEventListener('click', async (ev) => {
   const t = ev.target.closest('button, tr[data-empresa], [data-nota], [data-prog]');
-  if (!t || t.closest('#f-nota') || t.closest('#f-programa') || t.closest('#f-login') || t.closest('#f-cuenta')) return;
+  if (!t || t.closest('#f-nota') || t.closest('#f-programa')) return;
   if (t.dataset.tab) { irA(t.dataset.tab); return; }
   if (t.dataset.subsp) { S.subSp = t.dataset.subsp; render(); return; }
   if (t.dataset.nota) { abrirNota(t.dataset.nota); return; }
