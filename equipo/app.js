@@ -28,23 +28,36 @@ const GMAIL_BORRADORES = 'https://mail.google.com/mail/u/?authuser=airedemar.uy@
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const TABLAS = ['programas', 'notas', 'empresas', 'contactos', 'envios', 'plantillas', 'paquetes', 'config', 'metricas', 'equipo'];
 
-/* Cada pestaña tiene su URL (#programas, #informes…): se puede guardar o compartir, y "atrás" vuelve a la anterior. */
+/* Cada pestaña tiene su URL (#programas, #informes…): se puede guardar o compartir, y "atrás" vuelve a la anterior.
+   En Sponsors también cada vista y cada etapa: #sponsors/acuerdos, #sponsors/embudo/conversacion, #sponsors/empresas/sponsor. */
 const PESTANAS = ['programas', 'informes', 'calendario', 'sponsors', 'metricas', 'equipo'];
-const pestanaDeUrl = () => { const h = location.hash.slice(1); return PESTANAS.includes(h) ? h : 'programas'; };
-function irA(tab) {
-  S.tab = tab;
-  if (location.hash.slice(1) !== tab) history.pushState(null, '', '#' + tab);
+const VISTAS_SP = ['acuerdos', 'embudo', 'empresas', 'mails', 'formatos'];
+const conEtapa = (sub) => sub === 'embudo' || sub === 'empresas';
+function leerUrl() {
+  const [tab, sub, etapa] = location.hash.slice(1).split('/');
+  if (tab !== 'sponsors') return { tab: PESTANAS.includes(tab) ? tab : 'programas' };
+  const subSp = VISTAS_SP.includes(sub) ? sub : 'acuerdos';
+  return { tab, subSp, etapa: conEtapa(subSp) && ETAPAS_EMP.some(e => e.id === etapa) ? etapa : null };
+}
+function irA(tab, subSp = S.subSp, etapa = S.etapa) {
+  Object.assign(S, { tab, subSp, etapa: conEtapa(subSp) ? etapa : null });
+  const url = tab === 'sponsors' ? [tab, S.subSp, S.etapa].filter(Boolean).join('/') : tab;
+  if (location.hash.slice(1) !== url) history.pushState(null, '', '#' + url);
   render();
 }
-function seguirUrl() { if (S.tab !== pestanaDeUrl()) { S.tab = pestanaDeUrl(); render(); } }
+function seguirUrl() {
+  const u = leerUrl();
+  if (Object.keys(u).some(k => S[k] !== u[k])) { Object.assign(S, u); render(); }
+}
 window.addEventListener('popstate', seguirUrl);
 window.addEventListener('hashchange', seguirUrl);
 
 function vistaGuardada() { try { return localStorage.getItem('calVista') === 'lista' ? 'lista' : 'clasico'; } catch (_) { return 'clasico'; } }
 const S = {
-  yo: null, tab: pestanaDeUrl(), progTodos: false, colTodas: new Set(), calVista: vistaGuardada(), calMes: new Date(), subSp: 'acuerdos', resp: '', etapa: null, q: '', rubro: '', tipo: '',
+  yo: null, progTodos: false, colTodas: new Set(), calVista: vistaGuardada(), calMes: new Date(), subSp: 'acuerdos', resp: '', etapa: null, q: '', rubro: '', tipo: '',
   abierta: null, borrador: null, cargado: false, conCuenta: null, claves: {}, nivel: '', acuerdo: '',
   programas: [], notas: [], empresas: [], contactos: [], envios: [], plantillas: [], paquetes: [], config: [], metricas: [], equipo: [],
+  ...leerUrl(),
 };
 let canal = null;
 
@@ -1138,7 +1151,7 @@ document.addEventListener('click', async (ev) => {
   const t = ev.target.closest('button, tr[data-empresa], [data-nota], [data-prog]');
   if (!t || t.closest('#f-nota') || t.closest('#f-programa')) return;
   if (t.dataset.tab) { irA(t.dataset.tab); return; }
-  if (t.dataset.subsp) { S.subSp = t.dataset.subsp; render(); return; }
+  if (t.dataset.subsp) { irA('sponsors', t.dataset.subsp); return; }
   if (t.dataset.nota) { abrirNota(t.dataset.nota); return; }
   if (t.dataset.prog) { abrirPrograma(t.dataset.prog); return; }
   if (t.hasAttribute('data-nuevo-programa')) { abrirPrograma(null); return; }
@@ -1147,7 +1160,7 @@ document.addEventListener('click', async (ev) => {
   if (t.dataset.calvista) { S.calVista = t.dataset.calvista; try { localStorage.setItem('calVista', S.calVista); } catch (_) {} render(); return; }
   if (t.dataset.calmes) { S.calMes = t.dataset.calmes === 'hoy' ? new Date() : new Date(S.calMes.getFullYear(), S.calMes.getMonth() + Number(t.dataset.calmes), 1); render(); return; }
   if (t.hasAttribute('data-nueva-nota')) { abrirNota(null); return; }
-  if (t.dataset.etapaEmp) { S.etapa = S.etapa === t.dataset.etapaEmp ? null : t.dataset.etapaEmp; render(); return; }
+  if (t.dataset.etapaEmp) { irA('sponsors', conEtapa(S.subSp) ? S.subSp : 'embudo', S.etapa === t.dataset.etapaEmp ? null : t.dataset.etapaEmp); return; }
   if (t.dataset.empresa) { abrirFicha(t.dataset.empresa); return; }
   if (t.hasAttribute('data-nueva-empresa')) { await nuevaEmpresa(); return; }
   if (t.hasAttribute('data-nuevo-sponsor')) { await nuevoSponsor(); return; }
