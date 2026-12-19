@@ -32,6 +32,20 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload, MediaIoBaseDownload
 
+# Reintentos ante fallas pasajeras de Google (5xx, 429): el 19/12 un 503 de YouTube cortó el #41 a mitad de camino.
+# Toda llamada (execute) y todo pedazo de subida o bajada (next_chunk) se reintenta hasta 6 veces con espera creciente.
+from googleapiclient.http import HttpRequest
+
+
+def _con_reintentos(metodo):
+    def envoltura(self, *args, num_retries=0, **kwargs):
+        return metodo(self, *args, num_retries=max(num_retries, 6), **kwargs)
+    return envoltura
+
+
+for _clase, _metodo in ((HttpRequest, "execute"), (HttpRequest, "next_chunk"), (MediaIoBaseDownload, "next_chunk")):
+    setattr(_clase, _metodo, _con_reintentos(getattr(_clase, _metodo)))
+
 PROG_ID = os.environ["PROGRAMA_ID"]
 CUANDO = datetime.fromisoformat(os.environ["CUANDO"].replace("Z", "+00:00"))
 MODO = os.environ.get("MODO") or "ahora"
@@ -174,7 +188,7 @@ nacional olímpica olímpico olimpica olimpico capitana capitán capitan juvenil
 remera remero nadadora nadador triatleta maratonista periodista psicóloga psicólogo psicologa psicologo deportiva deportivo
 shaper escuela club equipo dueña dueño socia socio coordinadora coordinador artista música músico cantante guardavidas
 fotógrafa fotógrafo atleta corredora corredor jugadora jugador rugbier surf kite kitesurf windsurf sup remo bodyboard
-longboard skate natación triatlón running""".split())
+longboard longboarder longboarders skate natación triatlón running""".split())
 
 
 def leer_zocalo(rutas):
